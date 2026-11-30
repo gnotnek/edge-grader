@@ -71,7 +71,8 @@ In 2026 about 23\% of its educational institutions still had no internet access~
 A grader for such schools has to run offline, on hardware the school owns.
 A low-cost edge board such as the Jetson Orin Nano, whose developer kit costs about US\$249~\cite{siliconangle2024orinnano}, can do that, but only a small language model fits on it.
 
-A small model grades worse than a larger one, and there are two ways to close the gap on the same board: run a larger model, or fine-tune the small one for grading.
+A small model grades worse than a larger one.
+The first remedy we tried leaves the model unchanged: retrieving course material into the prompt, in case the small model lacks subject knowledge. It made the small grader more lenient rather than more accurate (Section~\ref{sec:r-think}), which leaves two ways to close the gap on the same board: run a larger model, or fine-tune the small one for grading.
 Both cost time and energy on a device with a fixed power budget, so the choice needs accuracy and device cost measured together.
 Grading studies fine-tune small open models~\cite{ormerod2024gpupoor,aggarwal2024engsaf} but report accuracy on server GPUs, and edge studies measure power and latency but not grading~\cite{arya2025edgepower}; to our knowledge, no grading study has reported energy per graded answer or run on an edge board.
 
@@ -159,7 +160,7 @@ We join the two, measuring accuracy and energy per graded answer for every grade
 
 \subsection{Study Design}
 \label{sec:design}
-A school whose small grader is not accurate enough has two practical options on the device it already owns: install a larger model, or fine-tune the small one. To compare them fairly, the design holds everything else fixed: one benchmark, one model family, one runtime, one prompt and one board.
+The work followed the order a school would: measure the untouched models on the board first, then try giving the small one course material in its prompt, and, when that did not help, change the model itself. At that point a school has two practical options on the device it already owns: install a larger model, or fine-tune the small one. To compare them fairly, the design holds everything else fixed: one benchmark, one model family, one runtime, one prompt and one board.
 Fig.~\ref{fig:arch} shows the pipeline.
 An adapter is trained once, away from the school, on a commodity GPU; the school device then holds the quantized model and the adapter and grades every answer locally; and the board's own power sensors measure what each answer costs.
 Table~\ref{tab:setup} lists the main settings in one place; the rest of this section explains the choices behind them and gives the details.
@@ -253,7 +254,7 @@ A plain adapter is only worth recommending if the obvious refinements and substi
 \item \textit{5-way labels:} the adapter trained to reply with SciEntsBank's five labels, mapped to 3-way for scoring, to test whether finer training labels teach finer distinctions.
 \item \textit{Reasons with the label:} adapters trained to give a short reason after the label (label-first) or before it (reason-first), since a teacher may want to know why an answer was marked down. The reasons were written by Qwen3-14B given the gold label; 4{,}819 of 4{,}969 were kept after an automatic check, and the first author judged 27 of 30 sampled reasons faithful.
 \item \textit{Graded examples in the prompt:} four graded training answers, chosen either as nearest neighbours of the item by \texttt{bge-small-en-v1.5} embeddings or at random, placed in the dashed block of Fig.~\ref{fig:prompt}; tried on the untouched model and on the adapter. This is the usual way to adapt a model without training it.
-\item \textit{Course material in the prompt (RAG):} the three most relevant passages from open school science textbooks and Wikipedia, retrieved with \texttt{bge-small-en-v1.5}. It tests the hypothesis that a small model grades poorly because it lacks subject knowledge.
+\item \textit{Course material in the prompt (RAG):} the three most relevant passages from open school science textbooks and Wikipedia, retrieved with \texttt{bge-small-en-v1.5}. It was the first improvement we tried, and tests the hypothesis that a small model grades poorly because it lacks subject knowledge.
 \item \textit{Thinking on:} using Gemma~4's thinking mode~\cite{gemma2026gemma4}, the model may reason in a thought block of up to 320 tokens before answering, and the label is read after that block. It tests whether reasoning, rather than training, closes the gap.
 \end{itemize}
 The seeds, soup, 5-way and example runs were graded on an NVIDIA DGX Spark first; their labels on the Jetson agree with the Spark's on 97.4--99.9\% of answers per run.
@@ -438,7 +439,7 @@ tweaked & on & 80.1 & 74.6 & 169--171$^\ast$ \\
 \textit{Course material (RAG).}
 Adding the three most relevant textbook passages to the prompt did not improve grading: E2B lost 2.9 points on test\_uq and 5.1 on test\_ud (the latter significant, $p<0.001$), and E4B changed by $+2.9$ and $+0.3$ points, neither significant.
 % Kaggle T4 runs, same build and prompt (docs/results/rag.md); Jetson cost of RAG in docs/results/variations.md.
-The passages raised recall on \textit{correct} answers but lowered it on \textit{incorrect} ones, making the model more lenient rather than more accurate, so missing subject knowledge is not what holds the small grader back.
+The passages raised recall on \textit{correct} answers but lowered it on \textit{incorrect} ones (for E2B on test\_ud, from 0.60 to 0.71 and from 0.57 to 0.37), making the model more lenient rather than more accurate, so missing subject knowledge is not what holds the small grader back.
 
 \textit{Thinking before answering.}
 Table~\ref{tab:thinking} tests whether reasoning at grading time can stand in for training.
