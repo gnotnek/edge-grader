@@ -20,8 +20,9 @@
 
 \begin{document}
 
-% Supervisor, 2026-11-24: the old two-line title was too long. Keep it short and plain.
-\title{Fine-Tuned Small Language Models for Short-Answer Grading on Edge Devices}
+% Supervisor: 2026-11-24 the two-line title was too long; 2026-12-02 the plain one too general; later on 2026-12-02
+% frame it around Edge-Grader itself. Owner's choice, 2026-12-02 (relayed through the final-report session).
+\title{Offline Short-Answer Grading for Low-Connectivity Schools with a Fine-Tuned Gemma~4}
 
 % Affiliation from the NTUST ECE faculty page and Prof. Leu's profile (fetched 2026-11-23): Professor, Dean of the
 % College of Electrical Engineering and Computer Science (CEECS); lab 資訊技術行動化實驗室 = "Mobilizing Information
@@ -34,7 +35,7 @@
 \thanks{The authors are with the Mobilizing Information Technology Laboratory (MITLab), Department of Electronic and Computer Engineering, College of Electrical Engineering and Computer Science, National Taiwan University of Science and Technology, Taipei 10607, Taiwan (e-mail: jsleu@mail.ntust.edu.tw).}
 \thanks{Corresponding author: Jenq-Shiou Leu.}}
 
-\markboth{IEEE Transactions on Learning Technologies}{Yunanto \MakeLowercase{\textit{et al.}}: Fine-Tuned Small Language Models for Grading on Edge Devices}
+\markboth{IEEE Transactions on Learning Technologies}{Yunanto \MakeLowercase{\textit{et al.}}: Offline Short-Answer Grading with a Fine-Tuned Gemma~4}
 
 \maketitle
 
@@ -310,7 +311,7 @@ Three findings answer the research question, and the subsections below give the 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{jetson-energy.pdf}
-\caption{Energy on the Jetson Orin Nano. (a) Energy per graded answer, the mean of the two headline splits (labels give the range across them). (b) Extra energy per extra correct answer against untouched E2B, for each split: the price of each accuracy gain. Coloured rows are the three graders; the dark bar is the E4B reference; hatched rows ran at higher clocks, so their cost is approximate (at the same 612~MHz clock as the others, untouched E2B with thinking costs 830--1{,}340~J per extra correct answer). Drawn by \texttt{scripts/paper\_figures.py} from the run comparison files.}
+\caption{Energy on the Jetson Orin Nano. (a) Energy to grade one answer, the mean of the two headline splits (labels give the range across them). (b) Extra energy per extra correct answer over untouched E2B, for each split: the price of each accuracy gain. Rows are grouped into the three graders with the E4B reference, the other E2B versions of Table~\ref{tab:variants}, and thinking; hatched rows ran at higher clocks, so their cost is approximate (at the same 612~MHz clock as the others, untouched E2B with thinking costs 830--1{,}340~J per extra correct answer). Drawn by \texttt{scripts/paper\_figures.py} from the run comparison files.}
 \label{fig:energy}
 \end{figure*}
 

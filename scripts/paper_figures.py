@@ -82,76 +82,107 @@ def main() -> None:
 
 THINK = Path("results/estimates/compare-thinking-scientsbank-20261120-142118.json")
 OUT_E = Path("docs/results/figures/jetson-energy.pdf")
-# Row label -> (name in its JSON, from the thinking file?, colour). Order = how the bars are drawn.
+# Rows top to bottom. A str is a group heading; a tuple is (plain label, name in its JSON, from the thinking file?, colour).
+# Supervisor, 2026-12-02: make the figure easier to read. Same numbers; plain labels, groups, takeaway titles.
 ENERGY_ROWS = [
+    "The three graders",
     ("E2B untouched", "E2B untouched", False, "#1baf7a"),
-    ("E2B tweaked (adapter)", "E2B tweaked (Oct 28 adapter)", False, "#2a78d6"),
-    ("E2B soup of 5 seeds", "E2B soup (s0-s4)", False, GREY),
-    ("E2B label-first reason", "E2B label-first", False, GREY),
-    ("E2B 5-way labels", "E2B 5-way s0", False, GREY),
-    ("E4B untouched", "E4B untouched", False, "#eb6834"),
-    ("E2B + nearest examples", "E2B + kNN examples", False, GREY),
-    ("E4B tweaked (adapter)", "E4B Oct 28 adapter", False, MUTED),
-    ("E2B + random examples", "E2B + random examples", False, GREY),
-    ("E2B adapter + examples", "E2B adapter + kNN examples", False, GREY),
-    ("E2B reason-first", "E2B reason-first", False, GREY),
-    ("E2B untouched, thinking on*", "E2B untouched", True, GREY),
-    ("E2B tweaked, thinking on*", "Oct 28 adapter", True, GREY),
+    ("E2B tweaked (fine-tuned)", "E2B tweaked (Oct 28 adapter)", False, "#2a78d6"),
+    ("E4B untouched (larger model)", "E4B untouched", False, "#eb6834"),
+    ("E4B tweaked (reference)", "E4B Oct 28 adapter", False, MUTED),
+    "Other ways to improve E2B",
+    ("tweaked, short reason after label", "E2B label-first", False, GREY),
+    ("tweaked, average of 5 adapters", "E2B soup (s0-s4)", False, GREY),
+    ("tweaked, trained on 5 labels", "E2B 5-way s0", False, GREY),
+    ("untouched + 4 similar examples", "E2B + kNN examples", False, GREY),
+    ("untouched + 4 random examples", "E2B + random examples", False, GREY),
+    ("tweaked + 4 similar examples", "E2B adapter + kNN examples", False, GREY),
+    ("tweaked, reason before label", "E2B reason-first", False, GREY),
+    "Thinking before answering*",
+    ("E2B untouched, thinking", "E2B untouched", True, GREY),
+    ("E2B tweaked, thinking", "Oct 28 adapter", True, GREY),
 ]
+MAIN = {"E2B untouched", "E2B tweaked (fine-tuned)", "E4B untouched (larger model)", "E4B tweaked (reference)"}
 
 
 def energy() -> None:
-    """Two panels: J per answer, and extra J per extra correct answer against untouched E2B."""
+    """Two panels sharing rows: J per answer, and extra J per extra correct answer against untouched E2B."""
     off = {(r["name"], r["split"]): r for r in json.loads(SRC.read_text())["rows"]}
     on = {(r["name"], r["split"]): r for r in json.loads(THINK.read_text())["rows"] if r["thinking"]}
     base = {sp: off[("E2B untouched", sp)] for sp in ("test_uq", "test_ud")}
-    rows = []
-    for label, name, think, colour in ENERGY_ROWS:
+    rows = []  # (y, heading or None, label, j, per, think, colour)
+    y = 0.0
+    for item in ENERGY_ROWS:
+        if isinstance(item, str):
+            y -= 0.35 if rows else 0  # a little air above each group but the first
+            rows.append((y, item, None, None, None, False, None))
+            y -= 1
+            continue
+        label, name, think, colour = item
         rs = [(on if think else off)[(name, sp)] for sp in ("test_uq", "test_ud")]
         j = [r["j_per_answer"] for r in rs]
         per = [(r["j_per_answer"] - base[r["split"]]["j_per_answer"]) / (r["accuracy"] - base[r["split"]]["accuracy"])
                for r in rs] if name != "E2B untouched" or think else None
-        rows.append((label, j, per, think, colour))
+        rows.append((y, None, label, j, per, think, colour))
+        y -= 1
     # self-check against the paper: adapter 9-11 J and E4B 31-41 J per extra correct answer
-    per = {r[0]: r[2] for r in rows}
-    assert [round(x) for x in per["E2B tweaked (adapter)"]] == [9, 11], per["E2B tweaked (adapter)"]
-    assert sorted(round(x) for x in per["E4B untouched"]) == [31, 41], per["E4B untouched"]
+    per = {r[2]: r[4] for r in rows if r[2]}
+    assert [round(x) for x in per["E2B tweaked (fine-tuned)"]] == [9, 11], per["E2B tweaked (fine-tuned)"]
+    assert sorted(round(x) for x in per["E4B untouched (larger model)"]) == [31, 41], per["E4B untouched (larger model)"]
 
-    plt.rcParams.update({"font.size": 8, "font.family": "serif", "axes.edgecolor": GRID,
-                         "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": INK})
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.16, 3.3), sharey=True)
-    ys = range(len(rows))[::-1]
-    for y, (label, j, p, think, colour) in zip(ys, rows):
+    plt.rcParams.update({"font.size": 8, "font.family": "serif", "axes.edgecolor": GRID, "hatch.color": "#ffffff",
+                         "hatch.linewidth": 0.8, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": INK})
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.16, 3.45), sharey=True)
+    data = [r for r in rows if r[2]]
+    for yy, _, label, j, p, think, colour in data:
+        main = label in MAIN
         mean = sum(j) / 2
-        a.barh(y, mean, height=0.62, color=colour, hatch="////" if think else None,
-               edgecolor="white" if not think else MUTED, lw=0.6)
-        a.text(mean * 1.08, y, f"{min(j):.1f}\u2013{max(j):.1f} J" if max(j) - min(j) >= 0.1 else f"{mean:.1f} J",
-               va="center", fontsize=6.5, color=INK)
+        a.barh(yy, mean, height=0.66, color=colour, hatch="////" if think else None, edgecolor="none")
+        a.text(mean * 1.1, yy, f"{min(j):.1f}–{max(j):.1f} J" if max(j) - min(j) >= 0.1 else f"{mean:.1f} J",
+               va="center", fontsize=7, color=INK if main else MUTED, weight="bold" if main else "normal")
         if p:
-            b.plot(p, [y, y], color=GRID, lw=3, solid_capstyle="round", zorder=1)
-            b.scatter(p[0], y, s=22, marker="o", color=colour if colour != GREY else MUTED, zorder=3)
-            b.scatter(p[1], y, s=22, marker="s", color=colour if colour != GREY else MUTED, zorder=3)
-            b.text(max(p) * 1.4, y, f"{min(p):,.0f}\u2013{max(p):,.0f} J", va="center", fontsize=6.5, color=INK)
+            dot = colour if colour != GREY else MUTED
+            b.plot(p, [yy, yy], color=GRID, lw=3, solid_capstyle="round", zorder=1)
+            b.scatter(p[0], yy, s=24, marker="o", color=dot, edgecolor="white", lw=0.6, zorder=3)
+            b.scatter(p[1], yy, s=22, marker="s", color=dot, edgecolor="white", lw=0.6, zorder=3)
+            b.text(max(p) * 1.45, yy, f"{min(p):,.0f}–{max(p):,.0f} J", va="center", fontsize=7,
+                   color=INK if main else MUTED, weight="bold" if main else "normal")
         else:
-            b.text(1.2, y, "baseline", va="center", fontsize=6.5, color=MUTED)
-    a.set_yticks(list(ys), [r[0] for r in rows])
-    for ax, title, xlabel, lim in ((a, "(a) Energy per graded answer", "J per answer (log scale)", (2.5, 600)),
-                                   (b, "(b) Price of each accuracy gain",
-                                    "Extra J per extra correct answer (log scale)", (1, 12000))):
+            b.text(1.15, yy, "starting point", va="center", fontsize=7, color=MUTED, style="italic")
+    for yy, head, *_ in rows:
+        if head:  # group heading across the label column, plus a hairline across both panels
+            a.annotate(head, (0, yy), xycoords=a.get_yaxis_transform(), xytext=(-118, 0), textcoords="offset points",
+                       ha="left", va="center", fontsize=7.5, weight="bold", color=INK, annotation_clip=False)
+            for ax in (a, b):
+                ax.axhline(yy + 0.62, color=GRID, lw=0.6, zorder=0)
+    a.set_yticks([r[0] for r in data], [r[2] for r in data])
+    for t in a.get_yticklabels():
+        t.set_color(INK if t.get_text() in MAIN else MUTED)
+    a.set_ylim(min(r[0] for r in rows) - 0.6, 0.6)
+    for ax, title, sub, xlabel, lim, ticks in (
+            (a, "(a) Energy to grade one answer", "shorter is cheaper", "Joules per answer (log scale)",
+             (2.5, 600), [3, 10, 30, 100, 300]),
+            (b, "(b) Energy per extra correct answer", "the price of each accuracy gain over E2B untouched",
+             "Extra joules per extra correct answer (log scale)", (1, 12000), [1, 10, 100, 1000, 10000])):
         ax.set_xscale("log")
         ax.set_xlim(*lim)
+        ax.xaxis.set_major_locator(FixedLocator(ticks))
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
         ax.grid(axis="x", color=GRID, lw=0.6)
         ax.set_axisbelow(True)
         ax.tick_params(length=0)
-        ax.set_title(title, loc="left", fontsize=8.5, color=INK)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.set_title(title, loc="left", fontsize=8.5, color=INK, weight="bold", pad=13)
+        ax.text(0, 1.012, sub, transform=ax.transAxes, fontsize=7, color=MUTED, va="bottom")
         ax.set_xlabel(xlabel)
-        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
-    b.legend(handles=[Line2D([], [], ls="", marker="o", ms=4, color=MUTED, label="test_uq"),
-                      Line2D([], [], ls="", marker="s", ms=4, color=MUTED, label="test_ud")],
-             loc="upper right", frameon=False, fontsize=7)
-    fig.text(0.01, 0.01, "*Thinking-on runs at higher GPU clocks (1,020 / 918 MHz) than the others (612 MHz); their cost is approximate.",
-             fontsize=6.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    b.legend(handles=[Line2D([], [], ls="", marker="o", ms=4.5, color=MUTED, label="unseen questions"),
+                      Line2D([], [], ls="", marker="s", ms=4.5, color=MUTED, label="unseen domains")],
+             loc="upper right", frameon=False, fontsize=7, handletextpad=0.3)
+    fig.text(0.01, 0.01, "*Thinking runs used higher GPU clocks (1,020 / 918 MHz) than the others (612 MHz), "
+             "so their energy is approximate.", fontsize=6.5, color=MUTED)
+    fig.tight_layout(rect=(0.0, 0.035, 1, 1), w_pad=1.2)
     fig.savefig(OUT_E)
     fig.savefig(OUT_E.with_suffix(".png"), dpi=200)
     print(OUT_E)

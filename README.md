@@ -1,6 +1,6 @@
 # edge-grader
 
-The code and data behind **"Fine-Tuned Small Language Models for Short-Answer Grading on Edge Devices"** (R. A. Yunanto, J.-S. Leu, D. D. N. Ardiansyah, NTUST; draft for IEEE Transactions on Learning Technologies).
+The code and data behind **"Offline Short-Answer Grading for Low-Connectivity Schools with a Fine-Tuned Gemma 4"** (R. A. Yunanto, J.-S. Leu, D. D. N. Ardiansyah, NTUST; draft for IEEE Transactions on Learning Technologies).
 
 The paper asks whether a school that wants a better grader on the device it already owns should run a larger model or fine-tune the small one. On an NVIDIA Jetson Orin Nano (GPU at 612 MHz), with SciEntsBank's 3-way labels, **Gemma 4 E2B with a QLoRA adapter grades better than untouched Gemma 4 E4B** on unseen questions and unseen domains (+9.4 and +4.7 points, Holm-corrected McNemar p < 10⁻⁶), **and costs less per answer** (5.3–5.4 J against 6.8–6.9 J):
 
